@@ -1,0 +1,26 @@
+{
+  "schema": "jejakizin.pbom.v1",
+  "name": "Meeting Follow-up Agent",
+  "version": "1.0.0",
+  "permissions": [
+    {
+      "value": "calendar.events.read",
+      "category": "communications",
+      "level": "medium",
+      "reason": "Membaca agenda rapat yang dipilih pengguna."
+    },
+    {
+      "value": "email.draft.create",
+      "category": "communications",
+      "level": "medium",
+      "reason": "Membuat draft tindak lanjut tanpa mengirim."
+    },
+    {
+      "value": "email.send",
+      "category": "communications",
+      "level": "high",
+      "reason": "Mengirim hanya setelah approval eksplisit.",
+      "optional": true
+    }
+  ]
+}

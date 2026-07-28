@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Catatan Fokus",
+  "version": "2.0.0",
+  "description": "Sample fiktif untuk menguji permission drift.",
+  "permissions": ["activeTab", "storage", "scripting", "cookies", "history", "nativeMessaging"],
+  "host_permissions": ["<all_urls>"]
+}

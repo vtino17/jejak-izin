@@ -1,0 +1,28 @@
+name: False positive
+description: Laporkan izin yang dinilai terlalu tinggi atau salah kategori.
+title: '[rule] '
+labels: ['rules', 'needs-triage']
+body:
+  - type: input
+    id: permission
+    attributes:
+      label: Permission atau scope
+    validations:
+      required: true
+  - type: dropdown
+    id: manifest
+    attributes:
+      label: Format manifest
+      options:
+        - Chrome extension
+        - OAuth
+        - PBOM
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Konteks dan dampak
+      description: Jangan sertakan token, client secret, atau data pribadi.
+    validations:
+      required: true
