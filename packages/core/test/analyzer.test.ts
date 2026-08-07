@@ -104,9 +104,11 @@ describe('permission analyzer', () => {
   });
 
   it('rejects malformed permission arrays at the manifest boundary', () => {
-    expect(() => analyzeManifest({
-      manifest_version: 3,
-      host_permissions: ['https://example.com/*', 42],
-    })).toThrow('host_permissions');
+    expect(() =>
+      analyzeManifest({
+        manifest_version: 3,
+        host_permissions: ['https://example.com/*', 42],
+      }),
+    ).toThrow('host_permissions');
   });
 });
