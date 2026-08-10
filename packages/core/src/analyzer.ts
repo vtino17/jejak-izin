@@ -142,6 +142,100 @@ type ChromeManifest = {
   content_scripts?: Array<{ matches?: string[] }>;
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+function assertStringArray(value: unknown, path: string): asserts value is string[] {
+  if (!Array.isArray(value) || !value.every(isText)) {
+    throw new Error(`Invalid manifest field "${path}": expected an array of non-empty strings.`);
+  }
+}
+
+function validateChromeManifest(manifest: Record<string, unknown>): void {
+  if (!Number.isSafeInteger(manifest.manifest_version) || Number(manifest.manifest_version) < 1) {
+    throw new Error('Invalid manifest field "manifest_version": expected a positive integer.');
+  }
+  for (const field of [
+    'permissions',
+    'optional_permissions',
+    'host_permissions',
+    'optional_host_permissions',
+  ]) {
+    if (manifest[field] !== undefined) assertStringArray(manifest[field], field);
+  }
+  if (manifest.content_scripts !== undefined) {
+    if (!Array.isArray(manifest.content_scripts)) {
+      throw new Error('Invalid manifest field "content_scripts": expected an array.');
+    }
+    manifest.content_scripts.forEach((script, index) => {
+      if (!isRecord(script)) {
+        throw new Error(`Invalid manifest field "content_scripts[${index}]": expected an object.`);
+      }
+      if (script.matches !== undefined)
+        assertStringArray(script.matches, `content_scripts[${index}].matches`);
+    });
+  }
+}
+
+function validateCommonMetadata(input: Record<string, unknown>): void {
+  for (const field of ['name', 'version']) {
+    if (input[field] !== undefined && !isText(input[field])) {
+      throw new Error(`Invalid manifest field "${field}": expected a non-empty string.`);
+    }
+  }
+}
+
+function validatePbom(document: Record<string, unknown>): void {
+  if (!isText(document.name))
+    throw new Error('Invalid manifest field "name": expected a non-empty string.');
+  if (!Array.isArray(document.permissions)) {
+    throw new Error('Invalid manifest field "permissions": expected an array.');
+  }
+  const sources = new Set(['required', 'optional', 'host', 'content-script', 'declared']);
+  const categories = new Set([
+    'identity',
+    'browsing',
+    'communications',
+    'files',
+    'system',
+    'network',
+    'automation',
+    'storage',
+    'unknown',
+  ]);
+  (document.permissions as unknown[]).forEach((permission, index) => {
+    if (!isRecord(permission) || !isText(permission.value)) {
+      throw new Error(
+        `Invalid manifest field "permissions[${index}].value": expected a non-empty string.`,
+      );
+    }
+    if (
+      permission.level !== undefined &&
+      !Object.prototype.hasOwnProperty.call(levelRank, String(permission.level))
+    ) {
+      throw new Error(`Invalid manifest field "permissions[${index}].level": unknown risk level.`);
+    }
+    if (permission.source !== undefined && !sources.has(String(permission.source))) {
+      throw new Error(
+        `Invalid manifest field "permissions[${index}].source": unknown permission source.`,
+      );
+    }
+    if (permission.category !== undefined && !categories.has(String(permission.category))) {
+      throw new Error(`Invalid manifest field "permissions[${index}].category": unknown category.`);
+    }
+    if (permission.reason !== undefined && !isText(permission.reason)) {
+      throw new Error(
+        `Invalid manifest field "permissions[${index}].reason": expected non-empty text.`,
+      );
+    }
+    if (permission.optional !== undefined && typeof permission.optional !== 'boolean') {
+      throw new Error(`Invalid manifest field "permissions[${index}].optional": expected boolean.`);
+    }
+  });
+}
+
 export function analyzeChromeManifest(manifest: ChromeManifest): PermissionInventory {
   const findings = [
     ...(manifest.permissions ?? []).map((value) => chromeFinding(value, 'required')),
@@ -227,12 +321,22 @@ export function analyzeManifest(value: unknown): PermissionInventory {
   if (!value || typeof value !== 'object') throw new Error('Manifest harus berupa object JSON.');
   const input = value as Record<string, unknown>;
   if (typeof input.manifest_version === 'number') {
+    validateCommonMetadata(input);
+    validateChromeManifest(input);
     return analyzeChromeManifest(input as unknown as ChromeManifest);
   }
   if (input.schema === 'jejakizin.pbom.v1' && Array.isArray(input.permissions)) {
+    validateCommonMetadata(input);
+    validatePbom(input);
     return analyzePbom(input as unknown as PbomDocument);
   }
   if (Array.isArray(input.scopes) || typeof input.scopes === 'string') {
+    validateCommonMetadata(input);
+    if (Array.isArray(input.scopes)) assertStringArray(input.scopes, 'scopes');
+    else if (!isText(input.scopes))
+      throw new Error('Invalid manifest field "scopes": expected non-empty scope text.');
+    if (input.optional_scopes !== undefined)
+      assertStringArray(input.optional_scopes, 'optional_scopes');
     return analyzeOAuthManifest(input as unknown as OAuthInput);
   }
   throw new Error('Format tidak dikenali. Gunakan Chrome manifest, OAuth scopes, atau PBOM v1.');
