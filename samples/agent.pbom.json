@@ -20,7 +20,8 @@
       "category": "communications",
       "level": "high",
       "reason": "Mengirim hanya setelah approval eksplisit.",
-      "optional": true
+      "optional": true,
+      "approval": "human-explicit"
     }
   ]
 }
